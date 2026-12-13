@@ -1,0 +1,43 @@
+
+name: Chicken Farm Pixel APK Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+
+    container:
+      image: barichello/godot-ci:4.3.0
+
+    steps:
+      - name: Download project
+        uses: actions/checkout@v4
+
+      - name: Import project
+        run: |
+          godot --headless --editor --path . --quit
+
+      - name: Create build folder
+        run: mkdir -p build
+
+      - name: Export Android APK
+        run: |
+          godot --headless \
+            --path . \
+            --export-debug "Android" \
+            build/ChickenFarmPixel.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChickenFarmPixel-Android
+          path: build/ChickenFarmPixel.apk
+          if-no-files-found: error
+          retention-days: 14
+          
