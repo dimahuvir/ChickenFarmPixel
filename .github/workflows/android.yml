@@ -7,31 +7,81 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build Android APK
     runs-on: ubuntu-latest
 
-    container:
-      image: barichello/godot-ci:4.3.0
-
     steps:
       - name: Download project
         uses: actions/checkout@v4
 
-      - name: Import project
+      - name: Install Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android packages
+        run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "cmake;3.10.2.4988404" \
+            "ndk;23.2.8568313"
+
+      - name: Install Godot 4.3
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.3.0
+          include-templates: true
+
+      - name: Check installations
+        run: |
+          godot --version
+          java -version
+          sdkmanager --list_installed
+
+      - name: Create debug keystore
+        run: |
+          mkdir -p ~/.android
+          keytool -genkeypair \
+            -v \
+            -keystore ~/.android/debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Import Godot project
         run: |
           godot --headless --editor --path . --quit
 
-      - name: Create build folder
+      - name: Create build directory
         run: mkdir -p build
 
-      - name: Export Android APK
+      - name: Build Android APK
         run: |
           godot --headless \
             --path . \
             --export-debug "Android" \
             build/ChickenFarmPixel.apk
+
+      - name: Verify APK
+        run: |
+          test -f build/ChickenFarmPixel.apk
+          ls -lh build/ChickenFarmPixel.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
